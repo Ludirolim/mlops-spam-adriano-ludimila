@@ -28,6 +28,8 @@ Após a tentativa de atualização do serviço de classificação de spam da ver
 
 ### Registro Real da Execução do Incidente e Rollback no Cluster (`kubectl`)
 
+![Execução do Rollback no Terminal](evidencias/rollback-terminal.jpg)
+
 ```text
 PS> kubectl set image deployment/spam-api-deployment spam-api=mlops-spam:v2-defeito
 deployment.apps/spam-api-deployment image updated

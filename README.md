@@ -390,6 +390,7 @@ O relatório completo de pós-morte (*blameless post-mortem*) com resumo do impa
 
 **Evidência do Cluster Kubernetes e Execução do Rollback (`v2 -> v1`)**:
 ![Cluster Kubernetes Ativo no Docker Desktop](docs/evidencias/cluster-kubernetes.png)
+![Execução do Rollback no Terminal](docs/evidencias/rollback-terminal.jpg)
 
 ```text
 PS> kubectl set image deployment/spam-api-deployment spam-api=mlops-spam:v2-defeito

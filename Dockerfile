@@ -1,5 +1,5 @@
-# 1. Imagem base oficial do Python (versão 3.12 leve)
-FROM python:3.12-slim
+# 1. Imagem base oficial do Python (versão 3.11 leve, conforme Guia da Aula 03)
+FROM python:3.11-slim
 
 # 2. Define a pasta de trabalho dentro do container
 WORKDIR /app
@@ -16,4 +16,4 @@ COPY model/ ./model/
 EXPOSE 8000
 
 # 6. Comando que inicia a API quando o container ligar
-CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
+CMD ["python", "-m", "uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]

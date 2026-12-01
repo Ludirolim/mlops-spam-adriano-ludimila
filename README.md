@@ -369,7 +369,62 @@ A aplicação implementa os pilares de observabilidade (Aula 06):
 
 ---
 
-## 9. URL Online (Publicação em Nuvem)
+## 9. Gestão de Incidentes, Plano de Rollback e Pós-Morte (Etapa 5)
+
+Seguindo as boas práticas de SRE e Gestão de Incidentes (Aula 08), a prioridade durante qualquer degradação ou falha após uma atualização é **restaurar o serviço rapidamente (conter o impacto)** antes de investigar a causa raiz em profundidade.
+
+### 9.1. Plano de Rollback Padronizado
+
+| Item | Definição no Projeto |
+|---|---|
+| **Gatilho (Quando reverter)** | • Mais de **5 erros `5xx`** em 1 minuto na rota `/metrics` ou no Painel de Operação;<br>• Endpoint `/health` sem resposta por **3 verificações seguidas**;<br>• Pods travados em `CrashLoopBackOff`, `ImagePullBackOff` ou `OOMKilled` após deploy;<br>• Latência média acima de **`500 ms`** sustentada após mudança de versão. |
+| **Quem decide** | Qualquer integrante da dupla em plantão (**Ludimila** ou **Adriano**) que identificar o gatilho assume o papel de *Comandante do Incidente* e tem autonomia imediata para executar o rollback. |
+| **Comandos de Execução** | **1. Se a falha veio de uma nova imagem (`v2`) no Deployment:**<br>`kubectl rollout undo deployment/spam-api-deployment`<br>*(ou `kubectl set image deployment/spam-api-deployment spam-api=mlops-spam:v1`)*<br><br>**2. Se a falha veio de alteração no `ConfigMap` ou `Secret` (que o `rollout undo` não desfaz):**<br>Restaurar o manifesto `k8s/configmap.yaml` para os valores da `v1`, aplicar e reiniciar os Pods:<br>`kubectl apply -f k8s/configmap.yaml`<br>`kubectl rollout restart deployment/spam-api-deployment`<br><br>**3. Acompanhar a conclusão da troca:**<br>`kubectl rollout status deployment/spam-api-deployment` |
+| **Checklist de Validação Pós-Rollback** | 1. `kubectl get pods` mostra todas as réplicas com status `1/1 Running`;<br>2. `GET /health` responde HTTP `200` com `"status": "ok"` e `"versao": "v1"`;<br>3. `POST /predict` classifica mensagens de teste (`spam` e `nao_spam`) no formato esperado;<br>4. Contador `erros_5xx` em `GET /metrics` parou de subir e a latência voltou ao normal (`< 50 ms`);<br>5. `kubectl logs -l app=spam-api` não apresenta novas linhas com `"nivel": "ERROR"`. |
+| **Comunicação** | Enviar mensagem objetiva de status à equipe e ao professor:<br>• **Na detecção:** `[HH:MM] SEV1/SEV2: falha detectada após deploy da v2 | Impacto: <descrição> | Ação: iniciando rollback para v1.`<br>• **Na recuperação:** `[HH:MM] RESOLVIDO: rollback para v1 concluído e validado. Serviço operando normalmente.` |
+
+### 9.2. Relatório de Análise Pós-Incidente (Pós-Morte) e Evidências
+
+O relatório completo de pós-morte (*blameless post-mortem*) com resumo do impacto, linha do tempo, logs reais do rollback no cluster, análise de causa raiz (*5 Porquês*) e tabela de ações corretivas e preventivas encontra-se em:
+- [`docs/pos_morte.md`](docs/pos_morte.md)
+
+**Evidência do Cluster Kubernetes e Execução do Rollback (`v2 -> v1`)**:
+![Cluster Kubernetes Ativo no Docker Desktop](docs/evidencias/cluster-kubernetes.png)
+
+```text
+PS> kubectl set image deployment/spam-api-deployment spam-api=mlops-spam:v2-defeito
+deployment.apps/spam-api-deployment image updated
+
+PS> kubectl get pods
+NAME                                   READY   STATUS         RESTARTS        AGE
+spam-api-deployment-58858875fb-vfmws   1/1     Running        0               5m11s
+spam-api-deployment-58858875fb-xkkqg   1/1     Running        0               5m18s
+spam-api-deployment-6f5b4fcb84-hfkqb   0/1     ErrImagePull   0               4s
+verificar-saude-29934740-qltdz         0/1     Completed      4 (5m39s ago)   6m29s
+verificar-saude-29934745-r89r4         0/1     Completed      0               89s
+
+PS> kubectl rollout undo deployment/spam-api-deployment
+deployment.apps/spam-api-deployment rolled back
+
+PS> kubectl rollout status deployment/spam-api-deployment
+deployment "spam-api-deployment" successfully rolled out
+
+PS> kubectl rollout history deployment/spam-api-deployment
+REVISION  CHANGE-CAUSE
+1         <none>
+3         <none>
+4         <none>
+
+PS> kubectl get pods
+NAME                                   READY   STATUS        RESTARTS        AGE
+spam-api-deployment-58858875fb-vfmws   1/1     Running       0               5m11s
+spam-api-deployment-58858875fb-xkkqg   1/1     Running       0               5m18s
+spam-api-deployment-6f5b4fcb84-hfkqb   0/1     Terminating   0               4s
+```
+
+---
+
+## 10. URL Online (Publicação em Nuvem)
 
 - **Repositório GitHub**: https://github.com/Ludirolim/mlops-spam-adriano-ludimila
 - **Plataforma de Hospedagem**: Render (Web Service)
@@ -382,7 +437,7 @@ A aplicação implementa os pilares de observabilidade (Aula 06):
 
 ---
 
-## 10. Quem fez o quê (Divisão de Tarefas da Dupla)
+## 11. Quem fez o quê (Divisão de Tarefas da Dupla)
 
 O trabalho foi realizado em dupla com versionamento colaborativo no GitHub:
 
@@ -393,5 +448,5 @@ O trabalho foi realizado em dupla com versionamento colaborativo no GitHub:
 
 - **Ludimila**:
   - Desenvolvimento e alterações da página web em `app/static/index.html` (construção da interface visual conforme o modelo proposto, integração com `/health`, `/predict` e `/metrics`, exibição de probabilidades, latência, botões de exemplos prontos e mensagens amigáveis de erro).
-  - Criação dos manifestos de implantação em Kubernetes (`k8s/configmap.yaml`, `k8s/secret.yaml`, `k8s/deployment.yaml` e `k8s/service.yaml`), validação no cluster local e documentação do roteiro de deploy.
-  - Implementação dos testes automatizados com `pytest` (`tests/test_api.py`), logs estruturados em JSON e construção do pipeline de CI/CD com portões de qualidade no GitHub Actions (`.github/workflows/ci.yml`).
+  - Criação dos manifestos de implantação em Kubernetes (`k8s/configmap.yaml`, `k8s/secret.yaml`, `k8s/deployment.yaml`, `k8s/service.yaml` e `k8s/cronjob.yaml`), script de monitoramento e reinício automático (`scripts/monitorar_saude.py`) e validação no cluster local.
+  - Implementação dos testes automatizados com `pytest` (`tests/test_api.py`), logs estruturados em JSON, construção do pipeline de CI/CD no GitHub Actions (`.github/workflows/ci.yml`), elaboração do Plano de Rollback e Relatório de Pós-Morte (`docs/pos_morte.md`).
